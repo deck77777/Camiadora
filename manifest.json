@@ -1,0 +1,18 @@
+{
+  "name": "NordicTrack Series 5 Control",
+  "short_name": "NT Series 5",
+  "description": "Control Web Bluetooth para caminadora NordicTrack Series 5 (I_TL) con historial en Supabase.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1116",
+  "theme_color": "#0b1116",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230b1116'/%3E%3Cpath d='M36 132h104l16-24H70l-14-36h26l8 18h38l-8 14' fill='none' stroke='%2322d3ee' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='120' cy='58' r='12' fill='%2334d399'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

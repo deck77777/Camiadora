@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#090e13" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>NordicTrack Series 5 — Control BLE</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 17h14l3-4H8l-2-5h3l1 3h5" />
+              <circle cx="15" cy="6" r="2" />
+            </svg>
+          </div>
+          <div>
+            <h1>Series 5</h1>
+            <p class="brand-sub" id="statusSubtitle">Desconectada · I_TL</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="pill-btn" id="btnUnitToggle" title="Cambiar entre km/h y mph">km/h</button>
+          <button type="button" class="status-badge" id="btnConnectTop">
+            <span class="dot"></span>
+            <span id="statusBadgeText">Conectar</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <!-- Main Views -->
+      <main class="main-content">
+        <!-- TAB 1: CONTROL -->
+        <section class="tab-panel active" id="tab-control">
+          <!-- Connection Banner when disconnected -->
+          <div class="connect-card" id="connectCard">
+            <div class="connect-card-info">
+              <h2>Conecta tu caminadora</h2>
+              <p>Busca <strong>I_TL</strong> por Web Bluetooth (Chrome/Edge en Android o Bluefy en iOS).</p>
+            </div>
+            <div class="connect-card-actions">
+              <button type="button" class="btn btn-primary" id="btnConnectBle">Conectar Bluetooth</button>
+              <button type="button" class="btn btn-ghost" id="btnStartDemo">Probar Demo</button>
+            </div>
+            <p class="ble-warning" id="bleSupportWarning" hidden></p>
+          </div>
+
+          <!-- Active Routine Banner -->
+          <div class="routine-banner" id="activeRoutineBanner" hidden>
+            <div class="routine-banner-top">
+              <span class="routine-tag">RUTINA ACTIVA</span>
+              <span id="activeRoutineName">—</span>
+              <button type="button" class="link-btn" id="btnCancelRoutine">Salir</button>
+            </div>
+            <div class="routine-progress-track">
+              <div class="routine-progress-fill" id="activeRoutineProgress"></div>
+            </div>
+            <div class="routine-banner-meta">
+              <span id="activeRoutineStepLabel">Paso 1 / 1</span>
+              <span id="activeRoutineTimeLeft" class="mono">00:00</span>
+            </div>
+          </div>
+
+          <!-- Live Metrics -->
+          <div class="hero-metrics">
+            <div class="timer-block">
+              <span class="metric-label">TIEMPO</span>
+              <div class="timer-value mono" id="metricTime">00:00</div>
+              <span class="run-state-pill" id="runStatePill">LISTA</span>
+            </div>
+            <div class="metrics-row">
+              <div class="mini-metric">
+                <span class="metric-label">DISTANCIA</span>
+                <strong class="mono" id="metricDistance">0.00</strong>
+                <small id="metricDistanceUnit">km</small>
+              </div>
+              <div class="mini-metric">
+                <span class="metric-label">CALORÍAS</span>
+                <strong class="mono" id="metricCalories">0</strong>
+                <small>kcal</small>
+              </div>
+              <div class="mini-metric">
+                <span class="metric-label">RITMO</span>
+                <strong class="mono" id="metricPace">--:--</strong>
+                <small id="metricPaceUnit">min/km</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Speed Control Card -->
+          <div class="control-card accent-cyan">
+            <div class="control-head">
+              <span class="control-title">VELOCIDAD</span>
+              <span class="control-target" id="speedTargetHint">Actual: 0.0 km/h</span>
+            </div>
+            <div class="stepper">
+              <button type="button" class="step-btn" id="btnSpeedDown" aria-label="Bajar velocidad">−</button>
+              <div class="stepper-value">
+                <span class="mono" id="displaySpeed">0.0</span>
+                <small id="displaySpeedUnit">km/h</small>
+              </div>
+              <button type="button" class="step-btn" id="btnSpeedUp" aria-label="Subir velocidad">+</button>
+            </div>
+            <input type="range" class="slider slider-cyan" id="sliderSpeed" min="0" max="16" step="0.1" value="0" />
+            <div class="quick-chips" id="speedChips"></div>
+          </div>
+
+          <!-- Incline Control Card -->
+          <div class="control-card accent-emerald">
+            <div class="control-head">
+              <span class="control-title">INCLINACIÓN</span>
+              <span class="control-target" id="inclineTargetHint">Actual: 0.0%</span>
+            </div>
+            <div class="stepper">
+              <button type="button" class="step-btn" id="btnInclineDown" aria-label="Bajar inclinación">−</button>
+              <div class="stepper-value">
+                <span class="mono" id="displayIncline">0.0</span>
+                <small>%</small>
+              </div>
+              <button type="button" class="step-btn" id="btnInclineUp" aria-label="Subir inclinación">+</button>
+            </div>
+            <input type="range" class="slider slider-emerald" id="sliderIncline" min="0" max="12" step="0.5" value="0" />
+            <div class="quick-chips" id="inclineChips">
+              <button type="button" class="chip" data-incline="0">0%</button>
+              <button type="button" class="chip" data-incline="2">2%</button>
+              <button type="button" class="chip" data-incline="4">4%</button>
+              <button type="button" class="chip" data-incline="6">6%</button>
+              <button type="button" class="chip" data-incline="9">9%</button>
+              <button type="button" class="chip" data-incline="12">12%</button>
+            </div>
+          </div>
+
+          <!-- Primary Transport Controls -->
+          <div class="transport-bar">
+            <button type="button" class="btn btn-start" id="btnStartPause">
+              <span id="btnStartPauseLabel">Iniciar</span>
+            </button>
+            <button type="button" class="btn btn-stop" id="btnStopSave">
+              Detener
+            </button>
+          </div>
+
+          <button type="button" class="btn btn-emergency" id="btnEmergencyStop">
+            PARO DE EMERGENCIA (0 km/h · 0%)
+          </button>
+
+          <!-- Live Mini Chart -->
+          <div class="panel-card chart-card">
+            <div class="panel-head">
+              <h3>Perfil de la sesión</h3>
+              <span class="legend">
+                <i class="leg-speed"></i> Vel
+                <i class="leg-incline"></i> Inc
+              </span>
+            </div>
+            <svg id="liveChart" viewBox="0 0 320 96" preserveAspectRatio="none" aria-label="Gráfica de velocidad e inclinación">
+              <line x1="0" y1="24" x2="320" y2="24" class="grid-line" />
+              <line x1="0" y1="48" x2="320" y2="48" class="grid-line" />
+              <line x1="0" y1="72" x2="320" y2="72" class="grid-line" />
+              <polyline id="liveInclineLine" fill="none" stroke="#34d399" stroke-width="2" points="" />
+              <polyline id="liveSpeedLine" fill="none" stroke="#22d3ee" stroke-width="2.5" points="" />
+            </svg>
+          </div>
+        </section>
+
+        <!-- TAB 2: RUTINAS -->
+        <section class="tab-panel" id="tab-presets">
+          <div class="section-header">
+            <h2>Rutinas por intervalos</h2>
+            <button type="button" class="btn btn-small btn-primary" id="btnToggleNewPreset">+ Nueva</button>
+          </div>
+
+          <form class="panel-card preset-form" id="newPresetForm" hidden>
+            <h3>Crear rutina personalizada</h3>
+            <label class="field">
+              <span>Nombre</span>
+              <input type="text" id="presetNameInput" placeholder="Ej. Trote matutino 20 min" required />
+            </label>
+            <label class="field">
+              <span>Descripción</span>
+              <input type="text" id="presetDescInput" placeholder="Calentamiento + 3 intervalos" />
+            </label>
+            <div id="presetStepsBuilder" class="steps-builder"></div>
+            <div class="form-row">
+              <button type="button" class="btn btn-ghost btn-small" id="btnAddStep">+ Agregar bloque</button>
+              <button type="submit" class="btn btn-primary btn-small">Guardar rutina</button>
+            </div>
+          </form>
+
+          <div id="presetsList" class="card-list"></div>
+        </section>
+
+        <!-- TAB 3: HISTORIAL -->
+        <section class="tab-panel" id="tab-history">
+          <div class="section-header">
+            <h2>Historial de sesiones</h2>
+            <button type="button" class="btn btn-small btn-ghost" id="btnRefreshHistory">Actualizar</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="metric-label">SESIONES</span>
+              <strong class="mono" id="statSessions">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="metric-label">DISTANCIA</span>
+              <strong class="mono" id="statDistance">0.0</strong>
+              <small id="statDistanceUnit">km</small>
+            </div>
+            <div class="stat-box">
+              <span class="metric-label">TIEMPO</span>
+              <strong class="mono" id="statTime">0m</strong>
+            </div>
+          </div>
+
+          <div class="sync-note" id="historySyncNote">Conectando con Supabase...</div>
+          <div id="historyList" class="card-list"></div>
+        </section>
+
+        <!-- TAB 4: BLE INSPECTOR & CONFIG -->
+        <section class="tab-panel" id="tab-settings">
+          <div class="section-header">
+            <h2>BLE Inspector y Ajustes</h2>
+            <button type="button" class="btn btn-small btn-ghost" id="btnDisconnectTop">Desconectar</button>
+          </div>
+
+          <!-- BLE Connection & Protocol -->
+          <div class="panel-card">
+            <h3>Conexión y protocolo</h3>
+            <div class="form-row wrap">
+              <button type="button" class="btn btn-primary btn-small" id="btnScanAll">Escanear todos los BLE</button>
+              <button type="button" class="btn btn-ghost btn-small" id="btnSendInit">Enviar Init I_TL</button>
+              <label class="toggle-chip">
+                <input type="checkbox" id="chkPolling" checked />
+                <span>Lectura 500ms</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="chkLogPoll" />
+                <span>Ver lecturas</span>
+              </label>
+            </div>
+            <div class="form-row wrap mt-8">
+              <button type="button" class="chip" id="btnTestStart">Test Start</button>
+              <button type="button" class="chip" id="btnTestSpeed2">Test Vel 2.0</button>
+              <button type="button" class="chip" id="btnTestInc1">Test Inc 1.0</button>
+              <button type="button" class="chip" id="btnTestStop">Test Stop</button>
+            </div>
+            <label class="field mt-12">
+              <span>Perfil de comandos</span>
+              <select id="selectProfile">
+                <option value="ifit_100">iFit / I_TL (escala ×100 · FE 02)</option>
+                <option value="ifit_10">iFit / I_TL (escala ×10 · variante)</option>
+                <option value="ftms">Bluetooth FTMS estándar (0x1826)</option>
+              </select>
+            </label>
+            <div class="kv-grid">
+              <div><small>TX (Write)</small><code id="txCharDisplay">Sin asignar</code></div>
+              <div><small>RX (Notify)</small><code id="rxCharDisplay">Sin asignar</code></div>
+            </div>
+          </div>
+
+          <!-- Discovered Services -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <h3>Servicios descubiertos</h3>
+              <button type="button" class="link-btn" id="btnUploadBleLog">Subir a Supabase</button>
+            </div>
+            <div id="servicesContainer" class="services-list">
+              <p class="muted">Conecta la caminadora para listar automáticamente todos sus servicios y características (incluido <code>00001533-...</code>).</p>
+            </div>
+          </div>
+
+          <!-- Raw Hex Console -->
+          <div class="panel-card">
+            <h3>Consola Hex manual</h3>
+            <form id="hexForm" class="hex-form">
+              <input type="text" id="hexInput" class="mono" placeholder="Ej: FE 02 14 03" />
+              <button type="submit" class="btn btn-primary btn-small">Enviar</button>
+            </form>
+            <div class="quick-chips mt-8">
+              <button type="button" class="chip" data-hex="FE 02 14 03">Poll</button>
+              <button type="button" class="chip" data-hex="FE 02 2C 04">Wake</button>
+            </div>
+            <div class="panel-head mt-12">
+              <h4>Registro BLE en vivo</h4>
+              <div class="inline-actions">
+                <button type="button" class="link-btn" id="btnCopyLog">Copiar</button>
+                <button type="button" class="link-btn" id="btnClearLog">Limpiar</button>
+              </div>
+            </div>
+            <div id="bleLogBox" class="log-box mono"></div>
+          </div>
+
+          <!-- User Preferences -->
+          <div class="panel-card">
+            <h3>Preferencias</h3>
+            <label class="field">
+              <span>Tu peso (kg) — para cálculo de calorías</span>
+              <input type="number" id="inputWeight" min="30" max="220" step="1" value="75" />
+            </label>
+          </div>
+
+          <!-- Supabase Config -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <h3>Supabase</h3>
+              <span class="sb-pill" id="supabaseStatusPill">Sin verificar</span>
+            </div>
+            <form id="supabaseForm">
+              <label class="field">
+                <span>URL REST de Supabase</span>
+                <input type="url" id="inputSbUrl" required />
+              </label>
+              <label class="field">
+                <span>Clave publishable (sb_publishable_...)</span>
+                <input type="text" id="inputSbKey" required />
+              </label>
+              <div class="form-row">
+                <button type="submit" class="btn btn-primary btn-small">Guardar y probar</button>
+                <button type="button" class="btn btn-ghost btn-small" id="btnTestSb">Probar conexión</button>
+              </div>
+            </form>
+            <p class="muted mt-8" id="supabaseTestMsg">
+              Ejecuta <code>supabase/schema.sql</code> en el SQL Editor de tu proyecto para crear las tablas <code>workouts</code>, <code>presets</code> y <code>ble_logs</code>.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav" aria-label="Navegación principal">
+        <button type="button" class="nav-btn active" data-tab="control">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
+          <span>Control</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="presets">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+          <span>Rutinas</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M6 16v-4m4 4V8m4 8v-6m4 6V5" /></svg>
+          <span>Historial</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
+          <span>BLE</span>
+        </button>
+      </nav>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
